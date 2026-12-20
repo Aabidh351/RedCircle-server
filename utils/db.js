@@ -1,14 +1,13 @@
+
 import { MongoClient } from "mongodb";
 
 const client = new MongoClient(process.env.MONGO_URI);
 
-let db;
+export const db = client.db("RedCircle");
 
 export async function connectToMongoDB() {
   try {
     await client.connect();
-
-    db = client.db("RedCircle");
 
     console.log("Successfully connected to MongoDB!");
 
@@ -18,5 +17,3 @@ export async function connectToMongoDB() {
     throw err;
   }
 }
-
-export { db };
