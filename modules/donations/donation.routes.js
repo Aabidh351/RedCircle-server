@@ -38,7 +38,7 @@ router.get("/", async (req, res) => {
   try {
     const requests = await db
       .collection("donationRequests")
-      .find({ status: "pending" })
+      .find({ status: { $in: ["pending", "inprogress"] } })
       .sort({ createdAt: -1 })
       .toArray();
 
@@ -51,6 +51,63 @@ router.get("/", async (req, res) => {
 
     res.status(500).json({
       message: "Failed to fetch donation requests.",
+    });
+  }
+});
+
+router.patch("/:id/reopen", verifyJWT, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid donation request ID.",
+      });
+    }
+
+    if (req.user.role !== "donor") {
+      return res.status(403).json({
+        message: "Only donors can reopen donation requests.",
+      });
+    }
+
+    const result = await db.collection("donationRequests").updateOne(
+      {
+        _id: new ObjectId(id),
+        status: "inprogress",
+        $or: [
+          { requesterId: req.user.id },
+          { donorId: req.user.id },
+        ],
+      },
+      {
+        $set: {
+          status: "pending",
+          updatedAt: new Date(),
+        },
+        $unset: {
+          donorId: "",
+          donorName: "",
+          donorEmail: "",
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Request not found, or you are not authorized to reopen it.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request is now pending again.",
+    });
+  } catch (error) {
+    console.error("Reopening donation request failed:", error);
+
+    res.status(500).json({
+      message: "Failed to reopen donation request.",
     });
   }
 });
