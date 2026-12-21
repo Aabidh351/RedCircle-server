@@ -34,6 +34,27 @@ router.get("/my-requests", verifyJWT, async (req, res) => {
   }
 });
 
+router.get("/", async (req, res) => {
+  try {
+    const requests = await db
+      .collection("donationRequests")
+      .find({ status: "pending" })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      requests,
+    });
+  } catch (error) {
+    console.error("Fetching donation requests failed:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch donation requests.",
+    });
+  }
+});
+
 // Get a single donation request by ID.
 router.get("/:id", verifyJWT, async (req, res) => {
   try {
@@ -45,6 +66,12 @@ router.get("/:id", verifyJWT, async (req, res) => {
       });
     }
 
+    if (!["donor", "admin", "volunteer"].includes(req.user.role)) {
+      return res.status(403).json({
+        message: "You are not authorized to view this request.",
+      });
+    }
+
     const request = await db.collection("donationRequests").findOne({
       _id: new ObjectId(id),
     });
@@ -52,21 +79,6 @@ router.get("/:id", verifyJWT, async (req, res) => {
     if (!request) {
       return res.status(404).json({
         message: "Donation request not found.",
-      });
-    }
-
-    if (
-      req.user.role === "donor" &&
-      request.requesterId !== req.user.id
-    ) {
-      return res.status(403).json({
-        message: "You are not authorized to view this request.",
-      });
-    }
-
-    if (!["donor", "admin", "volunteer"].includes(req.user.role)) {
-      return res.status(403).json({
-        message: "You are not authorized to view this request.",
       });
     }
 
@@ -341,5 +353,56 @@ router.patch("/:id/status", verifyJWT, async (req, res) => {
   }
 });
 
+router.patch("/:id/donate", verifyJWT, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (req.user.role !== "donor") {
+      return res.status(403).json({
+        message: "Only donors can respond to donation requests.",
+      });
+    }
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid donation request ID.",
+      });
+    }
+
+    const result = await db.collection("donationRequests").updateOne(
+      {
+        _id: new ObjectId(id),
+        status: "pending",
+        requesterId: { $ne: req.user.id },
+      },
+      {
+        $set: {
+          status: "inprogress",
+          donorId: req.user.id,
+          donorName: req.user.name,
+          donorEmail: req.user.email,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message:
+          "Request not found, already accepted, or you cannot donate to your own request.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "You have successfully accepted this donation request!",
+    });
+  } catch (error) {
+    console.error("Accepting donation request failed:", error);
+    res.status(500).json({
+      message: "Failed to accept donation request.",
+    });
+  }
+});
 
 export default router;
