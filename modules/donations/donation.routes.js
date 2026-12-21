@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { db } from "../../utils/db.js";
 import { verifyJWT } from "../../middleware/verifyJWT.js";
@@ -33,7 +34,6 @@ router.get("/my-requests", verifyJWT, async (req, res) => {
   }
 });
 
-
 // Get a single donation request by ID.
 router.get("/:id", verifyJWT, async (req, res) => {
   try {
@@ -55,8 +55,6 @@ router.get("/:id", verifyJWT, async (req, res) => {
       });
     }
 
-    // Donors can only view their own requests.
-    // Admins and volunteers can view all requests.
     if (
       req.user.role === "donor" &&
       request.requesterId !== req.user.id
@@ -84,7 +82,6 @@ router.get("/:id", verifyJWT, async (req, res) => {
     });
   }
 });
-
 
 // Create donation request.
 router.post("/", verifyJWT, async (req, res) => {
@@ -153,6 +150,135 @@ router.post("/", verifyJWT, async (req, res) => {
 
     res.status(500).json({
       message: "Failed to create donation request.",
+    });
+  }
+});
+
+// Update an existing donation request.
+router.put("/:id", verifyJWT, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (req.user.role !== "donor") {
+      return res.status(403).json({
+        message: "Only donors can edit donation requests.",
+      });
+    }
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid donation request ID.",
+      });
+    }
+
+    const {
+      recipientName,
+      district,
+      upazila,
+      hospitalName,
+      fullAddress,
+      bloodGroup,
+      donationDate,
+      donationTime,
+      message,
+    } = req.body;
+
+    if (
+      !recipientName ||
+      !district ||
+      !upazila ||
+      !hospitalName ||
+      !fullAddress ||
+      !bloodGroup ||
+      !donationDate ||
+      !donationTime
+    ) {
+      return res.status(400).json({
+        message: "Please provide all required information.",
+      });
+    }
+
+    const result = await db.collection("donationRequests").updateOne(
+      {
+        _id: new ObjectId(id),
+        requesterId: req.user.id,
+        status: "pending",
+      },
+      {
+        $set: {
+          recipientName,
+          district,
+          upazila,
+          hospitalName,
+          fullAddress,
+          bloodGroup,
+          donationDate,
+          donationTime,
+          message: message || "",
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message:
+          "Request not found, or it can no longer be edited.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request updated successfully!",
+    });
+  } catch (error) {
+    console.error("Updating donation request failed:", error);
+
+    res.status(500).json({
+      message: "Failed to update donation request.",
+    });
+  }
+});
+
+// Delete an existing donation request.
+router.delete("/:id", verifyJWT, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (req.user.role !== "donor") {
+      return res.status(403).json({
+        message: "Only donors can delete donation requests.",
+      });
+    }
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid donation request ID.",
+      });
+    }
+
+    const result = await db.collection("donationRequests").deleteOne({
+      _id: new ObjectId(id),
+      requesterId: req.user.id,
+      status: "pending",
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        message:
+          "Request not found, or it can no longer be deleted.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request deleted successfully!",
+    });
+  } catch (error) {
+    console.error("Deleting donation request failed:", error);
+
+    res.status(500).json({
+      message: "Failed to delete donation request.",
     });
   }
 });
