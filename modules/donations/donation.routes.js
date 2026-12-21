@@ -283,4 +283,63 @@ router.delete("/:id", verifyJWT, async (req, res) => {
   }
 });
 
+
+// Update donation request status.
+router.patch("/:id/status", verifyJWT, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (req.user.role !== "donor") {
+      return res.status(403).json({
+        message: "Only donors can update their request status.",
+      });
+    }
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid donation request ID.",
+      });
+    }
+
+    if (!["done", "canceled"].includes(status)) {
+      return res.status(400).json({
+        message: "Invalid status. Choose done or canceled.",
+      });
+    }
+
+    const result = await db.collection("donationRequests").updateOne(
+      {
+        _id: new ObjectId(id),
+        requesterId: req.user.id,
+        status: "inprogress",
+      },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Request not found, or it cannot be updated.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Donation request marked as ${status}.`,
+    });
+  } catch (error) {
+    console.error("Updating donation request status failed:", error);
+
+    res.status(500).json({
+      message: "Failed to update donation request status.",
+    });
+  }
+});
+
+
 export default router;
