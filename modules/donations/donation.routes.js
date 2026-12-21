@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db } from "../../utils/db.js";
 import { verifyJWT } from "../../middleware/verifyJWT.js";
+import { ObjectId } from "mongodb";
 
 const router = Router();
 
@@ -31,6 +32,59 @@ router.get("/my-requests", verifyJWT, async (req, res) => {
     });
   }
 });
+
+
+// Get a single donation request by ID.
+router.get("/:id", verifyJWT, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid donation request ID.",
+      });
+    }
+
+    const request = await db.collection("donationRequests").findOne({
+      _id: new ObjectId(id),
+    });
+
+    if (!request) {
+      return res.status(404).json({
+        message: "Donation request not found.",
+      });
+    }
+
+    // Donors can only view their own requests.
+    // Admins and volunteers can view all requests.
+    if (
+      req.user.role === "donor" &&
+      request.requesterId !== req.user.id
+    ) {
+      return res.status(403).json({
+        message: "You are not authorized to view this request.",
+      });
+    }
+
+    if (!["donor", "admin", "volunteer"].includes(req.user.role)) {
+      return res.status(403).json({
+        message: "You are not authorized to view this request.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      request,
+    });
+  } catch (error) {
+    console.error("Fetching donation request failed:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch donation request.",
+    });
+  }
+});
+
 
 // Create donation request.
 router.post("/", verifyJWT, async (req, res) => {
