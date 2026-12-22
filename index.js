@@ -7,6 +7,7 @@ import { auth } from "./auth.js";
 import donationRoutes from "./modules/donations/donation.routes.js";
 import profileRoutes from "./modules/profile/profile.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
+import fundingRoutes from "./modules/funding/funding.routes.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -20,11 +21,15 @@ app.use(
 app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(express.json());
 
+app.use(express.urlencoded({ extended: true }));
+
 app.use("/api/donation-requests", donationRoutes);
 
 app.use("/api/profile", profileRoutes);
 
 app.use("/api/admin", adminRoutes);
+
+app.use("/api/funding", fundingRoutes);
 
 app.get("/", (req, res) => {
   res.send("Welcome to RedCircle!");
