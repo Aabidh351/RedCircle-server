@@ -5,6 +5,7 @@ import { connectToMongoDB } from "./utils/db.js";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
 import donationRoutes from "./modules/donations/donation.routes.js";
+import profileRoutes from "./modules/profile/profile.routes.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -19,6 +20,8 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(express.json());
 
 app.use("/api/donation-requests", donationRoutes);
+
+app.use("/api/profile", profileRoutes);
 
 app.get("/", (req, res) => {
   res.send("Welcome to RedCircle!");
