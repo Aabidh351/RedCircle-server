@@ -29,6 +29,34 @@ router.get("/", verifyJWT, async (req, res) => {
   }
 });
 
+// Get all funding transactions (Admin only).
+router.get("/admin/transactions", verifyJWT, async (req, res) => {
+  try {
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Access denied. Admins only.",
+      });
+    }
+
+    const fundings = await db
+      .collection("fundings")
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      fundings,
+    });
+  } catch (error) {
+    console.error("Fetching admin transactions failed:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch funding transactions.",
+    });
+  }
+});
+
 // Initiate a funding payment.
 router.post("/init", verifyJWT, async (req, res) => {
   try {
