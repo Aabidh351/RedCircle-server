@@ -6,6 +6,39 @@ import { ObjectId } from "mongodb";
 
 const router = Router();
 
+// Get admin dashboard statistics.
+router.get("/admin-stats", verifyJWT, async (req, res) => {
+  try {
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Only administrators can access dashboard statistics.",
+      });
+    }
+
+    const [totalDonors, totalRequests] = await Promise.all([
+      db.collection("user").countDocuments({
+        role: "donor",
+      }),
+
+      db.collection("donationRequests").countDocuments(),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      stats: {
+        totalDonors,
+        totalRequests,
+      },
+    });
+  } catch (error) {
+    console.error("Fetching admin statistics failed:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch dashboard statistics.",
+    });
+  }
+});
+
 // Get logged-in donor's donation requests.
 router.get("/my-requests", verifyJWT, async (req, res) => {
   try {
