@@ -74,12 +74,25 @@ router.post("/", async (req, res) => {
       reply: response.text,
     });
   } catch (error) {
-    console.error("Chatbot error:", error);
+  console.error("Chatbot error:", error);
 
-    return res.status(500).json({
-      message: "Sorry, the chatbot is temporarily unavailable.",
+  if (error.status === 503 || error.status === 429) {
+    return res.status(503).json({
+      message:
+        "Our AI assistant is experiencing high demand. Please try again shortly.",
     });
   }
+
+  if (error.status === 401 || error.status === 403) {
+    return res.status(500).json({
+      message: "The AI assistant configuration needs attention.",
+    });
+  }
+
+  return res.status(500).json({
+    message: "Sorry, something went wrong. Please try again.",
+  });
+}
 });
 
 export default router;
