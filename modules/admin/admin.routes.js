@@ -1,0 +1,164 @@
+
+import { Router } from "express";
+import { ObjectId } from "mongodb";
+import { db } from "../../utils/db.js";
+import { verifyJWT } from "../../middleware/verifyJWT.js";
+
+const router = Router();
+
+// Admin-only access.
+router.use(verifyJWT, (req, res, next) => {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({
+      message: "Only administrators can access this resource.",
+    });
+  }
+
+  next();
+});
+
+// Get all users with optional status filter.
+router.get("/users", async (req, res) => {
+  try {
+    const { status } = req.query;
+
+    const filter = {};
+
+    if (["active", "blocked"].includes(status)) {
+      filter.status = status;
+    }
+
+    const users = await db.collection("user")
+      .find(filter, {
+        projection: {
+          name: 1,
+          email: 1,
+          image: 1,
+          role: 1,
+          status: 1,
+          createdAt: 1,
+        },
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      users,
+    });
+  } catch (error) {
+    console.error("Fetching users failed:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch users.",
+    });
+  }
+});
+
+// Block or unblock a user.
+router.patch("/users/:id/status", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid user ID.",
+      });
+    }
+
+    if (!["active", "blocked"].includes(status)) {
+      return res.status(400).json({
+        message: "Invalid account status.",
+      });
+    }
+
+    if (id === req.user.id) {
+      return res.status(400).json({
+        message: "You cannot change your own account status.",
+      });
+    }
+
+    const result = await db.collection("user").updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "User not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `User ${status === "blocked" ? "blocked" : "unblocked"} successfully.`,
+    });
+  } catch (error) {
+    console.error("Updating user status failed:", error);
+
+    res.status(500).json({
+      message: "Failed to update user status.",
+    });
+  }
+});
+
+// Change a user's role.
+router.patch("/users/:id/role", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { role } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid user ID.",
+      });
+    }
+
+    if (!["donor", "volunteer", "admin"].includes(role)) {
+      return res.status(400).json({
+        message: "Invalid user role.",
+      });
+    }
+
+    if (id === req.user.id) {
+      return res.status(400).json({
+        message: "You cannot change your own role.",
+      });
+    }
+
+    const result = await db.collection("user").updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          role,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "User not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "User role updated successfully.",
+    });
+  } catch (error) {
+    console.error("Updating user role failed:", error);
+
+    res.status(500).json({
+      message: "Failed to update user role.",
+    });
+  }
+});
+
+export default router;
