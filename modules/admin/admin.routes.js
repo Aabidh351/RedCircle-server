@@ -161,4 +161,72 @@ router.patch("/users/:id/role", async (req, res) => {
   }
 });
 
+// Get all donation requests with optional status filter.
+router.get("/donation-requests", async (req, res) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+
+    if (["pending", "inprogress", "done", "canceled"].includes(status)) {
+      filter.status = status;
+    }
+
+    const requests = await db
+      .collection("donationRequests")
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      requests,
+    });
+  } catch (error) {
+    console.error("Fetching all donation requests failed:", error);
+    res.status(500).json({
+      message: "Failed to fetch donation requests.",
+    });
+  }
+});
+
+// Update any donation request status.
+router.patch("/donation-requests/:id/status", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid request ID." });
+    }
+
+    if (!["pending", "inprogress", "done", "canceled"].includes(status)) {
+      return res.status(400).json({ message: "Invalid request status." });
+    }
+
+    const result = await db.collection("donationRequests").updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ message: "Donation request not found." });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request status updated successfully.",
+    });
+  } catch (error) {
+    console.error("Updating donation request status failed:", error);
+    res.status(500).json({
+      message: "Failed to update donation request status.",
+    });
+  }
+});
+
 export default router;
