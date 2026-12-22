@@ -12,7 +12,10 @@ router.get("/", verifyJWT, async (req, res) => {
   try {
     const fundings = await db
       .collection("fundings")
-      .find({ status: "success" })
+      .find({
+          userId: req.user.id,
+          status: "success",
+        })
       .sort({ createdAt: -1 })
       .toArray();
 
