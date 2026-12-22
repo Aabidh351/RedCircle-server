@@ -24,11 +24,12 @@ app.use("/api/donation-requests", donationRoutes);
 
 app.use("/api/profile", profileRoutes);
 
+app.use("/api/admin", adminRoutes);
+
 app.get("/", (req, res) => {
   res.send("Welcome to RedCircle!");
 });
 
-app.use("/api/admin", adminRoutes);
 
 try {
   await connectToMongoDB();

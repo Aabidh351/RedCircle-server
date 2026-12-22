@@ -229,4 +229,37 @@ router.patch("/donation-requests/:id/status", async (req, res) => {
   }
 });
 
+// Delete any donation request.
+router.delete("/donation-requests/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid request ID." });
+    }
+
+    const result = await db.collection("donationRequests").deleteOne({
+      _id: new ObjectId(id),
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        message: "Donation request not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Deleting donation request failed:", error);
+    res.status(500).json({
+      message: "Failed to delete donation request.",
+    });
+  }
+});
+
+
+
 export default router;

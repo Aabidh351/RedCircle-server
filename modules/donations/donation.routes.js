@@ -6,10 +6,82 @@ import { ObjectId } from "mongodb";
 
 const router = Router();
 
+// Volunteer can update donation request status.
+router.patch("/volunteer/:id/status", verifyJWT, async (req, res) => {
+  try {
+    if (req.user.role !== "volunteer") {
+      return res.status(403).json({
+        message: "Only volunteers can update donation request status.",
+      });
+    }
+
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid request ID.",
+      });
+    }
+
+    if (!["pending", "inprogress", "done"].includes(status)) {
+      return res.status(400).json({
+        message: "Invalid status update.",
+      });
+    }
+
+    const allowedTransitions = {
+  pending: ["inprogress"],
+  inprogress: ["done"],
+  done: ["inprogress"],
+};
+
+    const request = await db.collection("donationRequests").findOne({
+      _id: new ObjectId(id),
+    });
+
+    if (!request) {
+      return res.status(404).json({
+        message: "Donation request not found.",
+      });
+    }
+
+    if (!allowedTransitions[request.status]?.includes(status)) {
+      return res.status(400).json({
+        message: "This status update is not allowed.",
+      });
+    }
+
+    await db.collection("donationRequests").updateOne(
+      {
+        _id: new ObjectId(id),
+        status: request.status,
+      },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Donation request status updated successfully.",
+    });
+  } catch (error) {
+    console.error("Volunteer status update failed:", error);
+
+    res.status(500).json({
+      message: "Failed to update donation request status.",
+    });
+  }
+});
+
 // Get admin dashboard statistics.
 router.get("/admin-stats", verifyJWT, async (req, res) => {
   try {
-    if (req.user.role !== "admin") {
+    if (!["admin", "volunteer"].includes(req.user.role)) {
       return res.status(403).json({
         message: "Only administrators can access dashboard statistics.",
       });
@@ -141,6 +213,37 @@ router.patch("/:id/reopen", verifyJWT, async (req, res) => {
 
     res.status(500).json({
       message: "Failed to reopen donation request.",
+    });
+  }
+});
+
+router.get("/volunteer/all-requests", verifyJWT, async (req, res) => {
+  try {
+    if (req.user.role !== "volunteer") {
+      return res.status(403).json({
+        message: "Only volunteers can access this resource.",
+      });
+    }
+
+    const { status } = req.query;
+
+    const filter = {};
+
+    if (["pending", "inprogress", "done", "canceled"].includes(status)) {
+      filter.status = status;
+    }
+
+    const requests = await db
+      .collection("donationRequests")
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({ success: true, requests });
+  } catch (error) {
+    console.error("Fetching volunteer requests failed:", error);
+    res.status(500).json({
+      message: "Failed to fetch donation requests.",
     });
   }
 });
@@ -494,5 +597,6 @@ router.patch("/:id/donate", verifyJWT, async (req, res) => {
     });
   }
 });
+
 
 export default router;
