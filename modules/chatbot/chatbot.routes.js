@@ -9,7 +9,18 @@ const ai = new GoogleGenAI({
 
 router.post("/", async (req, res) => {
   try {
-    const { message } = req.body;
+    const { message, history = [] } = req.body;
+
+    const safeHistory = Array.isArray(history)
+  ? history
+      .filter(
+        (item) =>
+          item &&
+          ["user", "bot"].includes(item.role) &&
+          typeof item.text === "string"
+      )
+      .slice(-20)
+  : [];
 
     if (!message || typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
@@ -25,7 +36,16 @@ router.post("/", async (req, res) => {
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
-      contents: message,
+      contents: [
+  ...safeHistory.map((item) => ({
+    role: item.role === "bot" ? "model" : "user",
+    parts: [{ text: item.text }],
+  })),
+  {
+    role: "user",
+    parts: [{ text: message }],
+  },
+],
       config: {
         systemInstruction: `
           You are RedCircle's AI Blood Donation Assistant.
