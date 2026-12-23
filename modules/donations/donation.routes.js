@@ -100,11 +100,11 @@ router.get("/admin-stats", verifyJWT, async (req, res) => {
       db.collection("donationRequests").countDocuments(),
 
       db.collection("donationRequests").countDocuments({
-        donationStatus: "pending",
+        status: "pending",
       }),
 
       db.collection("donationRequests").countDocuments({
-        donationStatus: "inprogress",
+        status: "inprogress",
       }),
     ]);
 

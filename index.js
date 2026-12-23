@@ -11,6 +11,7 @@ import fundingRoutes from "./modules/funding/funding.routes.js";
 import chatbotRoutes from "./modules/chatbot/chatbot.routes.js";
 import donorRoutes from "./modules/donors/donors.routes.js";
 import volunteerRoutes from "./modules/volunteers/volunteer.routes.js";
+import contactRoutes from "./modules/contact/contact.routes.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -39,6 +40,8 @@ app.use("/api/chatbot", chatbotRoutes);
 app.use("/api/donors", donorRoutes);
 
 app.use("/api/volunteers", volunteerRoutes);
+
+app.use("/api/contact", contactRoutes);
 
 app.get("/", (req, res) => {
   res.send("Welcome to RedCircle!");

@@ -262,5 +262,107 @@ router.delete("/donation-requests/:id", async (req, res) => {
 });
 
 
+// Get all contact messages.
+router.get("/contact-messages", async (req, res) => {
+  try {
+    const messages = await db
+      .collection("contactMessages")
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      messages,
+    });
+  } catch (error) {
+    console.error("Fetching contact messages failed:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch contact messages.",
+    });
+  }
+});
+
+// Mark a contact message as read or unread.
+router.patch("/contact-messages/:id/status", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid message ID.",
+      });
+    }
+
+    if (!["read", "unread"].includes(status)) {
+      return res.status(400).json({
+        message: "Invalid message status.",
+      });
+    }
+
+    const result = await db.collection("contactMessages").updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Contact message not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Contact message status updated successfully.",
+    });
+  } catch (error) {
+    console.error("Updating contact message failed:", error);
+
+    res.status(500).json({
+      message: "Failed to update contact message.",
+    });
+  }
+});
+
+// Delete a contact message.
+router.delete("/contact-messages/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid message ID.",
+      });
+    }
+
+    const result = await db.collection("contactMessages").deleteOne({
+      _id: new ObjectId(id),
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        message: "Contact message not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Contact message deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Deleting contact message failed:", error);
+
+    res.status(500).json({
+      message: "Failed to delete contact message.",
+    });
+  }
+});
 
 export default router;
