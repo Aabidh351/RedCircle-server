@@ -229,4 +229,97 @@ router.get("/my-application", verifyJWT, async (req, res) => {
   }
 });
 
+// Update logged-in donor's volunteer application
+router.patch("/my-application", verifyJWT, async (req, res) => {
+  try {
+    if (req.user.role !== "donor") {
+      return res.status(403).json({
+        success: false,
+        message: "Only donors can update their applications.",
+      });
+    }
+
+    const { reason, experience } = req.body;
+
+    if (!reason?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a reason for applying.",
+      });
+    }
+
+    const application = await db.collection("volunteerApplications").findOne({
+      userId: req.user.id,
+      status: { $in: ["pending", "rejected"] },
+    });
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Editable application not found.",
+      });
+    }
+
+    await db.collection("volunteerApplications").updateOne(
+      { _id: application._id },
+      {
+        $set: {
+          reason: reason.trim(),
+          experience: experience?.trim() || "",
+          status: "pending",
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Your application has been updated and submitted for review.",
+    });
+  } catch (error) {
+    console.error("Update volunteer application error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update volunteer application.",
+    });
+  }
+});
+
+// Delete logged-in donor's volunteer application
+router.delete("/my-application", verifyJWT, async (req, res) => {
+  try {
+    if (req.user.role !== "donor") {
+      return res.status(403).json({
+        success: false,
+        message: "Only donors can delete their applications.",
+      });
+    }
+
+    const result = await db.collection("volunteerApplications").deleteOne({
+      userId: req.user.id,
+      status: { $in: ["pending", "rejected"] },
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Deletable application not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Your volunteer application has been deleted.",
+    });
+  } catch (error) {
+    console.error("Delete volunteer application error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete volunteer application.",
+    });
+  }
+});
+
 export default router;
