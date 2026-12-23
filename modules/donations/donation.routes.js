@@ -78,21 +78,34 @@ router.patch("/volunteer/:id/status", verifyJWT, async (req, res) => {
   }
 });
 
-// Get admin dashboard statistics.
+// Get admin and volunteer dashboard statistics.
 router.get("/admin-stats", verifyJWT, async (req, res) => {
   try {
     if (!["admin", "volunteer"].includes(req.user.role)) {
       return res.status(403).json({
-        message: "Only administrators can access dashboard statistics.",
+        message: "Only administrators and volunteers can access dashboard statistics.",
       });
     }
 
-    const [totalDonors, totalRequests] = await Promise.all([
+    const [
+      totalDonors,
+      totalRequests,
+      pendingRequests,
+      inProgressRequests,
+    ] = await Promise.all([
       db.collection("user").countDocuments({
         role: "donor",
       }),
 
       db.collection("donationRequests").countDocuments(),
+
+      db.collection("donationRequests").countDocuments({
+        donationStatus: "pending",
+      }),
+
+      db.collection("donationRequests").countDocuments({
+        donationStatus: "inprogress",
+      }),
     ]);
 
     res.status(200).json({
@@ -100,10 +113,12 @@ router.get("/admin-stats", verifyJWT, async (req, res) => {
       stats: {
         totalDonors,
         totalRequests,
+        pendingRequests,
+        inProgressRequests,
       },
     });
   } catch (error) {
-    console.error("Fetching admin statistics failed:", error);
+    console.error("Fetching dashboard statistics failed:", error);
 
     res.status(500).json({
       message: "Failed to fetch dashboard statistics.",
