@@ -45,6 +45,7 @@ router.get("/users", async (req, res) => {
     res.status(200).json({
       success: true,
       users,
+      currentUserId: req.user.id,
     });
   } catch (error) {
     console.error("Fetching users failed:", error);
