@@ -32,6 +32,43 @@ router.get("/", verifyJWT, async (req, res) => {
   }
 });
 
+// Get total successful funding (Admin only).
+router.get("/admin/stats", verifyJWT, async (req, res) => {
+  try {
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Access denied. Admins only.",
+      });
+    }
+
+    const result = await db.collection("fundings").aggregate([
+      {
+        $match: {
+          status: "success",
+          currency: "BDT",
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalFunding: { $sum: "$amount" },
+        },
+      },
+    ]).toArray();
+
+    return res.status(200).json({
+      success: true,
+      totalFunding: result[0]?.totalFunding || 0,
+    });
+  } catch (error) {
+    console.error("Fetching funding statistics failed:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch funding statistics.",
+    });
+  }
+});
+
 // Get all funding transactions (Admin only).
 router.get("/admin/transactions", verifyJWT, async (req, res) => {
   try {
