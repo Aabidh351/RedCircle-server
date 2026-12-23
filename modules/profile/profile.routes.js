@@ -25,6 +25,8 @@ router.get("/", verifyJWT, async (req, res) => {
           upazila: 1,
           role: 1,
           status: 1,
+          phone: 1,
+          sharePhone: 1,
         },
       }
     );
@@ -54,7 +56,15 @@ router.get("/", verifyJWT, async (req, res) => {
 // Update logged-in user's profile
 router.patch("/", verifyJWT, async (req, res) => {
   try {
-    const { name, bloodGroup, district, upazila, image } = req.body;
+    const {
+      name,
+      bloodGroup,
+      district,
+      upazila,
+      image,
+      phone,
+      sharePhone,
+    } = req.body;
 
     if (
       !name?.trim() ||
@@ -96,6 +106,8 @@ router.patch("/", verifyJWT, async (req, res) => {
   bloodGroup,
   district: district.trim(),
   upazila: upazila.trim(),
+  phone: typeof phone === "string" ? phone.trim() : "",
+  sharePhone: sharePhone === true,
   ...(typeof image === "string" && image.startsWith("https://")
     ? { image }
     : {}),

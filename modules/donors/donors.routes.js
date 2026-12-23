@@ -40,13 +40,21 @@ router.get("/search", async (req, res) => {
         bloodGroup: 1,
         district: 1,
         upazila: 1,
+        phone: 1,
+        sharePhone: 1,
       })
       .limit(50)
       .toArray();
 
+    const safeDonors = donors.map((donor) => ({
+      ...donor,
+      _id: donor._id.toString(),
+      phone: donor.sharePhone ? donor.phone : "",
+    }));
+    
     return res.status(200).json({
       success: true,
-      donors,
+      donors: safeDonors,
     });
   } catch (error) {
     console.error("Donor search failed:", error);
